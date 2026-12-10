@@ -20,7 +20,7 @@ Serve the parent folder over localhost and open it:
 http://localhost:3737/planner-tests/tests.html
 ```
 
-46 tests, grouped by what they protect:
+55 tests, grouped by what they protect:
 
 | Group | What it catches |
 | --- | --- |
@@ -32,6 +32,7 @@ http://localhost:3737/planner-tests/tests.html
 | Capacity flag | Members on the roster but out of the capacity maths |
 | Disconnected state | The banner appearing, and saving being blocked, when a load failed |
 | Sheet concurrency | The revision field, and that sync is off on localhost |
+| Sync coverage | A change that reaches `localStorage` but never the sheet |
 
 ### Two things that make it work
 
@@ -45,6 +46,19 @@ A green suite that cannot go red is worth nothing. After adding tests, break the
 
 - reintroducing the date bug → two date tests fail immediately
 - making `setConnected` set the flag but skip the banner → exactly one test fails, and it is the right one
+- dropping `syncToSheets()` from `addGuest`, from the velocity handler, and from the notes handler → each one fails its own behavioural test *and* the source scan, naming the function
+- making Care's `autoSave` schedule nothing → one Care test fails
+
+### What Sync coverage is for
+
+The bug it was written after: adding a guest wrote to `localStorage` and nothing else. The guest showed up, the next load replaced the guests list with the sheet's copy, and they were gone — no error, no failed save, nothing to notice. Velocity numbers and sprint notes turned out to have the same hole.
+
+Two layers, because one is not enough:
+
+- **Behavioural** — drives the real mutations with `syncToSheets` stubbed out and counts the calls. Proves the wiring works today.
+- **Source scan** — slices each app into top-level functions and flags any that persist without syncing (PVA: `sd()` without `syncToSheets`; Care: `localStorage.setItem` outside `autoSave`). This is the one that catches the mutation *someone adds next year*, which no behavioural test can know about.
+
+The scan carries a small allowlist — `sd`, `ld`, `loadFromSheets`, `ss`, `clearAll` for PVA. Each is there for a stated reason. If you add to it, say why in the comment; an allowlist that grows quietly turns the test off.
 
 ---
 
