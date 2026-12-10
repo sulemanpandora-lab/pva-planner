@@ -585,12 +585,12 @@ function allMembers(){return buildGroups().flatMap(g=>g.members);}
 function deleteMember(id,isGuest){
   if(isGuest){
     const saved=guests.find(g=>g.id===id);if(!saved)return;
-    const s={...saved};guests=guests.filter(g=>g.id!==id);sd();renderAll();
-    showToast(s.name+' removed',()=>{guests.push(s);sd();renderAll();showToast(s.name+' restored');});
+    const s={...saved};guests=guests.filter(g=>g.id!==id);sd();renderAll();syncToSheets();
+    showToast(s.name+' removed',()=>{guests.push(s);sd();renderAll();syncToSheets();showToast(s.name+' restored');});
   }else{
     const m=BASE_GROUPS.flatMap(g=>g.members).find(m=>m.id===id);if(!m)return;
-    deletedMembers.push(id);sd();renderAll();
-    showToast(m.n.split(' ')[0]+' removed',()=>{deletedMembers=deletedMembers.filter(d=>d!==id);sd();renderAll();showToast(m.n.split(' ')[0]+' restored');});
+    deletedMembers.push(id);sd();renderAll();syncToSheets();
+    showToast(m.n.split(' ')[0]+' removed',()=>{deletedMembers=deletedMembers.filter(d=>d!==id);sd();renderAll();syncToSheets();showToast(m.n.split(' ')[0]+' restored');});
   }
 }
 function renderAll(){renderNav();renderCards();renderCtx();renderCal();if(tab==='sp')renderSP();if(tab==='ov')renderOV();}
@@ -995,14 +995,14 @@ function addGuest(){
   if(!name)return showToast('Enter a name');
   guests.push({id:'guest_'+Date.now(),name,role,groupId,isStudent});
   _guestType='guest';
-  sd();openGuestModal(groupId);renderAll();
+  sd();openGuestModal(groupId);renderAll();syncToSheets();
   showToast(name+' added'+(isStudent?' (student · 50%)':''));
 }
 
 function removeGuestById(id){
   const g=guests.find(x=>x.id===id);if(!g)return;
-  const saved={...g};guests=guests.filter(x=>x.id!==id);sd();openGuestModal();renderAll();
-  showToast(saved.name+' removed',()=>{guests.push(saved);sd();openGuestModal();renderAll();showToast(saved.name+' restored');});
+  const saved={...g};guests=guests.filter(x=>x.id!==id);sd();openGuestModal();renderAll();syncToSheets();
+  showToast(saved.name+' removed',()=>{guests.push(saved);sd();openGuestModal();renderAll();syncToSheets();showToast(saved.name+' restored');});
 }
 
 // ── SETTINGS MODAL ───────────────────────────────────────────────────────────
