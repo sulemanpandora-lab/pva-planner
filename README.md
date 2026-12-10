@@ -14,7 +14,8 @@ A sprint capacity planning tool for the PVA team: everyone marks their own leave
 ## Features
 
 ### Sprint navigation
-- 2026 (25 sprints) and 2027 (26 sprints), all 2-week cycles, with a year toggle
+- 2026 (27 sprints) and 2027 (26 sprints), with a year toggle. All two-week cycles except **S26 of 2026**, which runs three weeks over the holidays (24 Dec – 13 Jan).
+- S26 and S27 of 2026 have January 2027 dates but belong to Q4-2026, the way the Confluence calendar groups them — they sit under the 2026 toggle.
 - The **current** sprint is outlined in green; the **selected** sprint has a blue background
 - A green dot marks sprints with leave entered; a yellow dot marks sprints with custom dates
 
@@ -38,9 +39,14 @@ The "delivered" card always refers to the **previous** sprint, never the one on 
 ### FTE
 Per-person FTE, editable from an amber badge next to the name. Applies across all sprints. Stored as an override only when it differs from the roster default, so the roster stays the source of truth.
 
-### Leave and guests
+### Leave and people
 - **Plan longer leave** — one date range fills every working day across however many sprints it spans, including across the turn of the year. 8-second undo.
-- **Guests** — borrowed team members (100% FTE) or students (50%), removable with undo
+- **People** — **+ People** in the header, or **+ Add person** on any group. Three kinds:
+  - **New team member** — someone who is staying. No badge, 100% FTE, counted exactly like the hardcoded roster. Use this rather than a guest for anyone who will be around for more than a sprint or two.
+  - **Guest** — borrowed from another team. Purple GUEST badge, 100% FTE.
+  - **Student** — a guest at 50% FTE.
+
+  All three are removable with undo, and any of them can have their FTE changed afterwards. A first name already on the team is refused rather than silently dropped.
 
 ### Other
 - Custom start/end dates per sprint, with capacity recalculated

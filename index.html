@@ -156,6 +156,8 @@ tr:last-child td{border-bottom:none}
 .type-btn:hover{background:var(--bg3)}
 .type-btn.active{background:var(--ac);color:#fff;border-color:transparent}
 .type-btn.active.student{background:var(--gn-tx);border-color:transparent}
+.type-btn.active.member{background:var(--gn-tx);border-color:transparent}
+.member-badge{font-size:8px;font-weight:500;padding:1px 5px;border-radius:3px;background:var(--gn-bg);color:var(--gn-tx);margin-left:4px;vertical-align:middle}
 
 @media(max-width:680px){.main{padding:10px 12px}.mc{min-width:140px}}
 .offline-bar{background:var(--rd-bg);border:.5px solid var(--rd-tx);border-radius:8px;padding:9px 22px;display:none;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:12px;color:var(--rd-tx)}
@@ -178,7 +180,7 @@ tr:last-child td{border-bottom:none}
     <button class="btn" id="save-btn" style="background:var(--gn-bg);color:var(--gn-tx);border-color:transparent" onclick="syncToSheets()">Save</button>
     <button class="btn" onclick="loadFromSheets()" title="Load latest from Google Sheets">⟳ Load</button>
     <button class="btn bam" onclick="openHolidayModal()">Plan longer leave</button>
-    <button class="btn bpu" onclick="openGuestModal()">+ Guests</button>
+    <button class="btn bpu" onclick="openGuestModal()">+ People</button>
     <button class="btn" onclick="showShare()">Share</button>
     <button class="btn" onclick="openSettingsModal()" title="SP settings">⚙ Settings</button>
   </div>
@@ -251,12 +253,16 @@ const DEFAULT_SPRINTS=[
   {id:'Q4-S5',l:'S23',q:'Q4',y:2026,s:'2026-11-12',e:'2026-11-25'},
   {id:'Q4-S6',l:'S24',q:'Q4',y:2026,s:'2026-11-26',e:'2026-12-09'},
   {id:'Q4-S7',l:'S25',q:'Q4',y:2026,s:'2026-12-10',e:'2026-12-23'},
+  // S26 runs three weeks over the holidays; both belong to Q4-2026 on the
+  // Confluence calendar even though their dates fall in January 2027.
+  {id:'Q4-S8',l:'S26',q:'Q4',y:2026,s:'2026-12-24',e:'2027-01-13'},
+  {id:'Q4-S9',l:'S27',q:'Q4',y:2026,s:'2027-01-14',e:'2027-01-27'},
   // 2027 — Q1 (5 sprints)
   {id:'27-Q1-S1',l:'S1', q:'Q1',y:2027,s:'2027-01-28',e:'2027-02-10'},
   {id:'27-Q1-S2',l:'S2', q:'Q1',y:2027,s:'2027-02-11',e:'2027-02-24'},
   {id:'27-Q1-S3',l:'S3', q:'Q1',y:2027,s:'2027-02-25',e:'2027-03-10'},
   {id:'27-Q1-S4',l:'S4', q:'Q1',y:2027,s:'2027-03-11',e:'2027-03-24'},
-  {id:'27-Q1-S5',l:'S5', q:'Q1',y:2027,s:'2027-04-01',e:'2027-04-07'},
+  {id:'27-Q1-S5',l:'S5', q:'Q1',y:2027,s:'2027-03-25',e:'2027-04-07'},
   // 2027 — Q2 (6 sprints)
   {id:'27-Q2-S1',l:'S6', q:'Q2',y:2027,s:'2027-04-08',e:'2027-04-21'},
   {id:'27-Q2-S2',l:'S7', q:'Q2',y:2027,s:'2027-04-22',e:'2027-05-05'},
@@ -286,7 +292,6 @@ const DEFAULT_SPRINTS=[
 const BASE_GROUPS=[
   {id:'af',label:'Agentforce / AI',sp:'AF',members:[
     {id:'vinod',  n:'Vinod Karpurne',  r:'Developer Lead',        sp:'AF',c:'#185fa5',i:'VK',f:1.0},
-    {id:'manish', n:'Manish Chetani',  r:'Developer (Salesforce)',sp:'AF',c:'#854f0b',i:'MC',f:1.0},
     {id:'twinkle',n:'Twinkle Garg',    r:'Developer (Salesforce)',sp:'AF',c:'#993556',i:'TG',f:1.0},
     {id:'vikram', n:'Vikram',          r:'Developer (AgentForce)',sp:'AF',c:'#6b3a8a',i:'VI',f:1.0},
   ]},
@@ -295,9 +300,9 @@ const BASE_GROUPS=[
     {id:'mohammed', n:'Mohammed',       r:'Developer',  sp:'FE',c:'#0f6e56',i:'MO',f:1.0},
     {id:'victor',   n:'Victor',         r:'FE Engineer',sp:'FE',c:'#b35c00',i:'VC',f:1.0},
   ]},
-  {id:'ux',label:'UX',sp:'UX',members:[
-    {id:'aren',n:'Aren',r:'UX Designer',sp:'UX',c:'#854f0b',i:'AR',f:1.0},
-  ]},
+  // No UX on the team right now. The group stays so a UX person can be added
+  // back through + Add person; an empty group is simply not rendered.
+  {id:'ux',label:'UX',sp:'UX',members:[]},
   {id:'qa',label:'QA / QE',sp:'QE',members:[
     {id:'lakshmi',  n:'Lakshmi Ayothi',r:'QA',sp:'QE',c:'#185fa5',i:'LA',f:1.0},
   ]},
@@ -318,7 +323,9 @@ const DAYS=['Su','Mo','Tu','We','Th','Fr','Sa'];
 // fteOverrides: { memberId: 0.5 | 0.8 }  — only stored when != 1.0
 // (base members with hardcoded f<1 like Bahri/Saswata keep their base f,
 //  but can also be overridden here)
-let data={}, guests=[], deletedMembers=[], sprintDates={}, sprintNotes={}, fteOverrides={}, spConfig={spPerDay:1.0,featurePct:0.70}, velocity={}, curYear=new Date().getFullYear()<2027?2026:2027, cur=null, tab='cap';
+// members: people added through the UI who are here to stay. Same storage as
+// guests, but they carry no badge and default to 100% FTE.
+let data={}, guests=[], members=[], deletedMembers=[], sprintDates={}, sprintNotes={}, fteOverrides={}, spConfig={spPerDay:1.0,featurePct:0.70}, velocity={}, curYear=new Date().getFullYear()<2027?2026:2027, cur=null, tab='cap';
 let lastSynced=null, toastTimer=null;
 let sheetRev=null; // revision last loaded; null until the Apps Script reports one
 let loadOk=false;  // has a load from the sheet succeeded? saving before one can wipe it
@@ -340,6 +347,7 @@ function getMemberFTE(m){
 }
 function setMemberFTE(mid,fte){
   const baseMember=BASE_GROUPS.flatMap(g=>g.members).find(m=>m.id===mid)
+    ||members.find(m=>m.id===mid)
     ||guests.find(g=>g.id===mid);
   const baseF=baseMember?(baseMember.f||1.0):1.0;
   if(fte===baseF&&fteOverrides[mid]!==undefined){
@@ -421,25 +429,29 @@ document.addEventListener('click',()=>closeAllFTEPopups());
 function ld(){
   try{
     const p=new URLSearchParams(location.search).get('d');
-    if(p){const d=JSON.parse(atob(p));data=d.data||{};guests=d.guests||[];deletedMembers=d.deleted||[];sprintDates=d.sprintDates||{};sprintNotes=d.sprintNotes||{};fteOverrides=d.fteOverrides||{};spConfig=d.spConfig||{spPerDay:1.0,featurePct:0.70};return;}
+    if(p){const d=JSON.parse(atob(p));data=d.data||{};guests=d.guests||[];members=d.members||[];deletedMembers=d.deleted||[];sprintDates=d.sprintDates||{};sprintNotes=d.sprintNotes||{};fteOverrides=d.fteOverrides||{};spConfig=d.spConfig||{spPerDay:1.0,featurePct:0.70};return;}
     const s=JSON.parse(localStorage.getItem('pva26c')||'{}');
-    data=s.data||{};guests=s.guests||[];deletedMembers=s.deleted||[];sprintDates=s.sprintDates||{};sprintNotes=s.sprintNotes||{};velocity=s.velocity||{};fteOverrides=s.fteOverrides||{};spConfig=s.spConfig||{spPerDay:1.0,featurePct:0.70};
+    data=s.data||{};guests=s.guests||[];members=s.members||[];deletedMembers=s.deleted||[];sprintDates=s.sprintDates||{};sprintNotes=s.sprintNotes||{};velocity=s.velocity||{};fteOverrides=s.fteOverrides||{};spConfig=s.spConfig||{spPerDay:1.0,featurePct:0.70};
   }catch(e){}
   // Migrate data + remove guests/deleted entries who are now permanent members
   const baseMembers=BASE_GROUPS.flatMap(g=>g.members);
   const basePermanentIds=baseMembers.map(m=>m.id);
   const permFirstNames=baseMembers.map(m=>m.n.toLowerCase().split(' ')[0]);
-  const beforeG=guests.length, beforeD=deletedMembers.length;
+  const beforeG=guests.length, beforeD=deletedMembers.length, beforeM=members.length;
   guests.forEach(g=>{
     const gFirst=g.name.toLowerCase().split(' ')[0];
     const perm=baseMembers.find(m=>m.n.toLowerCase().split(' ')[0]===gFirst);
     if(perm){Object.keys(data).forEach(sid=>{if(data[sid]&&data[sid][g.id]){data[sid][perm.id]=Object.assign({},data[sid][perm.id]||{},data[sid][g.id]);delete data[sid][g.id];}});}
   });
   guests=guests.filter(g=>!permFirstNames.includes(g.name.toLowerCase().split(' ')[0]));
+  members=members.filter(m=>!permFirstNames.includes(m.name.toLowerCase().split(' ')[0]));
+  // Someone promoted from guest to team member must not show up twice.
+  const memberFirstNames=members.map(m=>m.name.toLowerCase().split(' ')[0]);
+  guests=guests.filter(g=>!memberFirstNames.includes(g.name.toLowerCase().split(' ')[0]));
   deletedMembers=deletedMembers.filter(id=>!basePermanentIds.includes(id));
-  if(guests.length!==beforeG||deletedMembers.length!==beforeD)sd();
+  if(guests.length!==beforeG||deletedMembers.length!==beforeD||members.length!==beforeM)sd();
 }
-function sd(){localStorage.setItem('pva26c',JSON.stringify({data,guests,deleted:deletedMembers,sprintDates,sprintNotes,velocity,fteOverrides,spConfig}));}
+function sd(){localStorage.setItem('pva26c',JSON.stringify({data,guests,members,deleted:deletedMembers,sprintDates,sprintNotes,velocity,fteOverrides,spConfig}));}
 
 // ── SYNC ──────────────────────────────────────────────────────────────────────
 function setSyncStatus(st,label){
@@ -460,7 +472,7 @@ async function syncToSheets(){
   }
   setSyncStatus('busy','Saving...');
   try{
-    const req={action:'save',data:{data,guests,deleted:deletedMembers,sprintDates,sprintNotes,velocity,fteOverrides,spConfig}};
+    const req={action:'save',data:{data,guests,members,deleted:deletedMembers,sprintDates,sprintNotes,velocity,fteOverrides,spConfig}};
     if(sheetRev!==null)req.rev=sheetRev;
     const r=await(await fetch(PROXY_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
       body:JSON.stringify(req),redirect:'follow'})).json();
@@ -482,7 +494,7 @@ async function loadFromSheets(){
       body:JSON.stringify({action:'load'}),redirect:'follow'})).json();
     if(r.ok&&r.rev!==undefined)sheetRev=r.rev;
     if(r.ok&&r.data){
-      data=r.data.data||{};guests=r.data.guests||[];deletedMembers=r.data.deleted||[];
+      data=r.data.data||{};guests=r.data.guests||[];members=r.data.members||[];deletedMembers=r.data.deleted||[];
       sprintDates=r.data.sprintDates||{};sprintNotes=r.data.sprintNotes||{};velocity=r.data.velocity||{};fteOverrides=r.data.fteOverrides||{};spConfig=r.data.spConfig||{spPerDay:1.0,featurePct:0.70};
       // Migrate data + strip permanent members from stale Sheets data
       const _bm=BASE_GROUPS.flatMap(g=>g.members);
@@ -493,6 +505,9 @@ async function loadFromSheets(){
         if(pm){Object.keys(data).forEach(sid=>{if(data[sid]&&data[sid][g.id]){data[sid][pm.id]=Object.assign({},data[sid][pm.id]||{},data[sid][g.id]);delete data[sid][g.id];}});}
       });
       guests=guests.filter(g=>!_pn.includes(g.name.toLowerCase().split(' ')[0]));
+      members=members.filter(m=>!_pn.includes(m.name.toLowerCase().split(' ')[0]));
+      const _mn=members.map(m=>m.name.toLowerCase().split(' ')[0]);
+      guests=guests.filter(g=>!_mn.includes(g.name.toLowerCase().split(' ')[0]));
       deletedMembers=deletedMembers.filter(id=>!_pi.includes(id));
       sd();
       // Re-evaluate current sprint using local date after data load
@@ -569,24 +584,42 @@ function initials(n){return n.split(' ').map(w=>w[0]).join('').toUpperCase().sli
 
 function buildGroups(){
   const groups=BASE_GROUPS.map(g=>({...g,members:g.members.filter(m=>!deletedMembers.includes(m.id))}));
-  const permFirstNames=BASE_GROUPS.flatMap(g=>g.members).map(m=>m.n.toLowerCase().split(' ')[0]);
+  // First names already on screen. Added members go in before guests, so that
+  // someone promoted from guest to member wins the name.
+  const taken=BASE_GROUPS.flatMap(g=>g.members).map(m=>m.n.toLowerCase().split(' ')[0]);
+  members.forEach(p=>{
+    const grp=groups.find(gr=>gr.id===p.groupId);
+    const pFirst=p.name.toLowerCase().split(' ')[0];
+    if(grp&&!grp.members.find(m=>m.id===p.id)&&!taken.includes(pFirst)){
+      taken.push(pFirst);
+      grp.members.push({id:p.id,n:p.name,r:p.role||'Team member',sp:grp.sp,c:'#0f6e56',i:initials(p.name),f:p.f||1.0,isGuest:false,isAdded:true});
+    }
+  });
   guests.forEach(g=>{
     const grp=groups.find(gr=>gr.id===g.groupId);
     const gFirst=g.name.toLowerCase().split(' ')[0];
-    if(grp&&!grp.members.find(m=>m.id===g.id)&&!permFirstNames.includes(gFirst)){
+    if(grp&&!grp.members.find(m=>m.id===g.id)&&!taken.includes(gFirst)){
+      taken.push(gFirst);
       const baseF=g.isStudent?0.5:1.0;
       grp.members.push({id:g.id,n:g.name,r:g.role||'Guest',sp:grp.sp,c:'#7f77dd',i:initials(g.name),f:baseF,isGuest:true,isStudent:g.isStudent||false});
     }
   });
+
   return groups.filter(g=>g.members.length>0);
 }
 function allMembers(){return buildGroups().flatMap(g=>g.members);}
 
-function deleteMember(id,isGuest){
-  if(isGuest){
+function deleteMember(id,kind){
+  if(kind===true)kind='guest';   // tolerate the old two-argument call shape
+  if(kind===false)kind='base';
+  if(kind==='guest'){
     const saved=guests.find(g=>g.id===id);if(!saved)return;
     const s={...saved};guests=guests.filter(g=>g.id!==id);sd();renderAll();syncToSheets();
     showToast(s.name+' removed',()=>{guests.push(s);sd();renderAll();syncToSheets();showToast(s.name+' restored');});
+  }else if(kind==='member'){
+    const saved=members.find(m=>m.id===id);if(!saved)return;
+    const s={...saved};members=members.filter(m=>m.id!==id);sd();renderAll();syncToSheets();
+    showToast(s.name+' removed',()=>{members.push(s);sd();renderAll();syncToSheets();showToast(s.name+' restored');});
   }else{
     const m=BASE_GROUPS.flatMap(g=>g.members).find(m=>m.id===id);if(!m)return;
     deletedMembers.push(id);sd();renderAll();syncToSheets();
@@ -770,7 +803,7 @@ function renderCal(){
   groups.forEach(g=>{
     const gc=g.members.filter(m=>m.isGuest).length;
     const gn=gc>0?` <span style="color:var(--pu-tx);font-size:9px">(+${gc} guest${gc>1?'s':''})</span>`:'';
-    h+=`<tr class="grp-hdr"><td colspan="${dl.length+2}">${g.label}${gn}<button class="add-guest-btn" onclick="openGuestModal('${g.id}')">+ Add guest</button></td></tr>`;
+    h+=`<tr class="grp-hdr"><td colspan="${dl.length+2}">${g.label}${gn}<button class="add-guest-btn" onclick="openGuestModal('${g.id}')">+ Add person</button></td></tr>`;
     g.members.forEach(m=>{
       const fte=getMemberFTE(m);
       const c=cap(s.id,m.id,dl);
@@ -780,7 +813,7 @@ function renderCal(){
       const fc=pct<60?'hi':pct<80?'mi':'lo';
       const gb=m.isGuest?'<span class="guest-badge">GUEST</span>':'';
       const sb=m.isStudent?'<span class="student-badge">STUDENT</span>':'';
-      const db=`<button class="del-btn" onclick="deleteMember('${m.id}',${m.isGuest?'true':'false'})" title="Remove">✕</button>`;
+      const db=`<button class="del-btn" onclick="deleteMember('${m.id}','${m.isGuest?'guest':(m.isAdded?'member':'base')}')" title="Remove">✕</button>`;
       // FTE indicator: badge if <100%, or a subtle click target if 100%
       const fteBadge=fteBadgeHtml(m);
       const fteFullBtn=fte===1.0?`<span style="font-size:8px;color:var(--tx3);margin-left:5px;cursor:pointer;vertical-align:middle;opacity:0.5" onclick="openFTEPopupForFull(event,'${m.id}')" title="Change FTE">FTE</span>`:'';
@@ -947,33 +980,38 @@ function bookHoliday(){
   },'Cancel leave');
 }
 
-// ── GUEST MODAL ───────────────────────────────────────────────────────────────
+// -- PEOPLE MODAL -------------------------------------------------------------
+// Two kinds of people can be added here. A team member is someone who is
+// staying: no badge, 100% FTE, indistinguishable from the hardcoded roster.
+// A guest is borrowed, and a student is a guest at half capacity.
 function openGuestModal(pre){
   const opts=BASE_GROUPS.map(g=>`<option value="${g.id}"${g.id===pre?' selected':''}>${g.label}</option>`).join('');
-  const items=guests.length===0
-    ?'<div style="font-size:11px;color:var(--tx3);text-align:center;padding:10px 0">No guests added yet</div>'
-    :guests.map(g=>{
-      const grp=BASE_GROUPS.find(gr=>gr.id===g.groupId);
-      const typeBadge=g.isStudent
-        ?'<span class="student-badge">STUDENT · 50%</span>'
-        :'<span class="guest-badge">GUEST</span>';
-      return`<div class="guest-item">
-        <div>
-          <span style="font-weight:500">${g.name}</span>
-          <span style="color:var(--tx3);margin-left:6px">${g.role||'Guest'}</span>
-          ${typeBadge}
-          <span style="color:var(--pu-tx);font-size:10px;margin-left:6px">→ ${grp?grp.label:'?'}</span>
-        </div>
-        <button class="rm" onclick="removeGuestById('${g.id}')">Remove</button>
-      </div>`;}).join('');
+  const row=(x,badge,kind)=>{
+    const grp=BASE_GROUPS.find(gr=>gr.id===x.groupId);
+    return`<div class="guest-item">
+      <div>
+        <span style="font-weight:500">${x.name}</span>
+        <span style="color:var(--tx3);margin-left:6px">${x.role||(kind==='member'?'Team member':'Guest')}</span>
+        ${badge}
+        <span style="color:var(--pu-tx);font-size:10px;margin-left:6px">&rarr; ${grp?grp.label:'?'}</span>
+      </div>
+      <button class="rm" onclick="removePersonById('${x.id}','${kind}')">Remove</button>
+    </div>`;
+  };
+  const rows=members.map(m=>row(m,'<span class="member-badge">TEAM MEMBER</span>','member'))
+    .concat(guests.map(g=>row(g,g.isStudent?'<span class="student-badge">STUDENT &middot; 50%</span>':'<span class="guest-badge">GUEST</span>','guest')));
+  const items=rows.length===0
+    ?'<div style="font-size:11px;color:var(--tx3);text-align:center;padding:10px 0">Nobody added yet</div>'
+    :rows.join('');
 
   document.getElementById('ma').innerHTML=`<div class="mbg" onclick="cm(event)"><div class="modal" onclick="event.stopPropagation()">
-    <h3>Manage guests</h3>
-    <p>Add borrowed team members or students. Students default to 50% FTE — you can adjust afterwards.</p>
+    <h3>Add people</h3>
+    <p>A <strong>team member</strong> is here to stay and counts like the rest of the team. A <strong>guest</strong> is borrowed and carries a badge; a student is a guest at 50% FTE. You can change anyone's FTE afterwards.</p>
 
     <div class="form-label" style="margin-bottom:6px">Type</div>
     <div class="type-toggle" id="type-toggle">
-      <button type="button" class="type-btn active" id="type-guest" onclick="selectGuestType('guest')">Regular guest</button>
+      <button type="button" class="type-btn member active" id="type-member" onclick="selectGuestType('member')">New team member</button>
+      <button type="button" class="type-btn" id="type-guest" onclick="selectGuestType('guest')">Guest</button>
       <button type="button" class="type-btn student" id="type-student" onclick="selectGuestType('student')">Student (50%)</button>
     </div>
     <div class="form-row"><input id="g-name" placeholder="Full name"/><input id="g-role" placeholder="Role (optional)"/></div>
@@ -981,31 +1019,51 @@ function openGuestModal(pre){
     <div class="guest-list" id="guest-list">${items}</div>
     <div class="mbtns"><button class="btn" onclick="cm()">Close</button></div>
   </div></div>`;
+  selectGuestType(_guestType);
 }
 
-let _guestType='guest';
+let _guestType='member';
 function selectGuestType(type){
   _guestType=type;
-  document.getElementById('type-guest').classList.toggle('active',type==='guest');
-  document.getElementById('type-student').classList.toggle('active',type==='student');
+  ['member','guest','student'].forEach(t=>{
+    const el=document.getElementById('type-'+t);
+    if(el)el.classList.toggle('active',t===type);
+  });
 }
 
 function addGuest(){
   const name=document.getElementById('g-name').value.trim();
   const role=document.getElementById('g-role').value.trim();
   const groupId=document.getElementById('g-group').value;
-  const isStudent=_guestType==='student';
   if(!name)return showToast('Enter a name');
-  guests.push({id:'guest_'+Date.now(),name,role,groupId,isStudent});
-  _guestType='guest';
+  // One person, one row: a name already on the roster would be silently dropped
+  // by buildGroups, so say so instead of pretending the add worked.
+  const first=name.toLowerCase().split(' ')[0];
+  const clash=BASE_GROUPS.flatMap(g=>g.members).map(m=>m.n).concat(members.map(m=>m.name),guests.map(g=>g.name))
+    .find(n=>n.toLowerCase().split(' ')[0]===first);
+  if(clash)return showToast(clash.split(' ')[0]+' is already on the team');
+
+  if(_guestType==='member'){
+    members.push({id:'member_'+Date.now(),name,role,groupId,f:1.0});
+  }else{
+    guests.push({id:'guest_'+Date.now(),name,role,groupId,isStudent:_guestType==='student'});
+  }
+  const added=_guestType;
   sd();openGuestModal(groupId);renderAll();syncToSheets();
-  showToast(name+' added'+(isStudent?' (student · 50%)':''));
+  showToast(name+(added==='member'?' added to the team':added==='student'?' added (student · 50%)':' added as guest'));
 }
 
-function removeGuestById(id){
-  const g=guests.find(x=>x.id===id);if(!g)return;
-  const saved={...g};guests=guests.filter(x=>x.id!==id);sd();openGuestModal();renderAll();syncToSheets();
-  showToast(saved.name+' removed',()=>{guests.push(saved);sd();openGuestModal();renderAll();syncToSheets();showToast(saved.name+' restored');});
+function removePersonById(id,kind){
+  const list=kind==='member'?members:guests;
+  const x=list.find(e=>e.id===id);if(!x)return;
+  const saved={...x};
+  if(kind==='member')members=members.filter(e=>e.id!==id);
+  else guests=guests.filter(e=>e.id!==id);
+  sd();openGuestModal();renderAll();syncToSheets();
+  showToast(saved.name+' removed',()=>{
+    if(kind==='member')members.push(saved); else guests.push(saved);
+    sd();openGuestModal();renderAll();syncToSheets();showToast(saved.name+' restored');
+  });
 }
 
 // ── SETTINGS MODAL ───────────────────────────────────────────────────────────
@@ -1048,7 +1106,7 @@ function setSpPerDay(val){
 
 // ── SHARE ─────────────────────────────────────────────────────────────────────
 function showShare(){
-  const enc=btoa(JSON.stringify({data,guests,deleted:deletedMembers,sprintDates,sprintNotes,fteOverrides,spConfig}));
+  const enc=btoa(JSON.stringify({data,guests,members,deleted:deletedMembers,sprintDates,sprintNotes,fteOverrides,spConfig}));
   const u=new URL(location.href.split('?')[0]);u.searchParams.set('d',enc);
   document.getElementById('ma').innerHTML=`<div class="mbg" onclick="cm(event)"><div class="modal" onclick="event.stopPropagation()">
     <h3>Share & export</h3><p>This URL includes all leave data, sprint notes, FTE overrides and custom sprint dates.</p>

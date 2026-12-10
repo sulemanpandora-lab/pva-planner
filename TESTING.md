@@ -20,12 +20,12 @@ Serve the parent folder over localhost and open it:
 http://localhost:3737/planner-tests/tests.html
 ```
 
-55 tests, grouped by what they protect:
+67 tests, grouped by what they protect:
 
 | Group | What it catches |
 | --- | --- |
 | Dates | The off-by-one-day bug — leave landing one column too far left |
-| Sprint calendar | Overlaps, duplicate IDs, sprints ending before they start, the corrected Q4-2027 dates |
+| Sprint calendar | Overlaps, **gaps**, duplicate IDs, sprints ending before they start, the corrected Q4-2027 dates |
 | Previous-sprint lookup | `prevSprintId` across the turn of the year |
 | Velocity | Averaging only what was entered; ignoring non-numeric input |
 | FTE overrides | An override stored only when it differs from the roster |
@@ -33,6 +33,7 @@ http://localhost:3737/planner-tests/tests.html
 | Disconnected state | The banner appearing, and saving being blocked, when a load failed |
 | Sheet concurrency | The revision field, and that sync is off on localhost |
 | Sync coverage | A change that reaches `localStorage` but never the sheet |
+| Added team members | A UI-added member badged as a guest, dropped by the cleanup, or duplicated |
 
 ### Two things that make it work
 
@@ -48,6 +49,13 @@ A green suite that cannot go red is worth nothing. After adding tests, break the
 - making `setConnected` set the flag but skip the banner → exactly one test fails, and it is the right one
 - dropping `syncToSheets()` from `addGuest`, from the velocity handler, and from the notes handler → each one fails its own behavioural test *and* the source scan, naming the function
 - making Care's `autoSave` schedule nothing → one Care test fails
+- deleting S26/S27 of 2026 again → five tests fail, naming the 35-day hole
+- rendering an added team member with `isGuest:true` → one test fails
+- removing the duplicate-name guard from `addGuest` → one test fails
+
+### The gap check
+
+`continuity()` used to flag only **overlaps** (`gap < 1`). A calendar can also have a **hole**, and that is what hid five unplanned weeks between 24 December 2026 and 27 January 2027 in both planners: every sprint was valid, none overlapped, and the year simply stopped early. It now flags `gap > 1` as well, and runs over the whole timeline rather than one year at a time — the 35-day hole sat exactly on the 2026/2027 boundary, where a per-year check could never see it.
 
 ### What Sync coverage is for
 
