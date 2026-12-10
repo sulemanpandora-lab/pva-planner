@@ -53,7 +53,7 @@ Per-person FTE, editable from an amber badge next to the name. Applies across al
 
 ## Saving
 
-**PVA does not save automatically.** Press **Save** in the header, or the change stays in your browser only. (The Care planner behaves differently — it autosaves.)
+**Every change writes to the sheet by itself.** Marking leave, editing sprint dates or notes, changing FTE or SP settings, and adding or removing people all sync as soon as you make them — the header shows *Saving…* then *Saved HH:MM*. The **Save** button is there to retry by hand when a sync failed (*Save failed*, *Conflict*, or the red *Not connected* bar).
 
 Data lives in a shared Google Sheet, reached through a Google Apps Script web app. `localStorage` is a per-browser cache, not the source of truth.
 
